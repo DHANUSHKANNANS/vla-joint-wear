@@ -49,7 +49,7 @@ def reset(model, data, rng):
         model.body_mass[model.body(name).id] = rng.uniform(0.03, 0.10)
     mujoco.mj_forward(model, data)
 
-def run_episode(model, data, colour, rng, frame_cb=None):
+def run_episode(model, data, colour, rng, frame_cb=None, on_step=None, shake=0.0):
     """Pick the named block and place it in the tray. Returns (success, log)."""
     reset(model, data, rng)
     scratch = mujoco.MjData(model)
@@ -66,6 +66,7 @@ def run_episode(model, data, colour, rng, frame_cb=None):
     log = {"q_cmd": [], "q": [], "torque": []}
     every = 40                                  # 50 Hz control (timestep 0.5 ms)
     noise = 0.0005                              # encoder noise (rad)
+    offset = np.zeros(7)                        # disturbance, so demos show recovery
     for target, grip, seconds in plan:
         q_goal = ik(model, scratch, target, q_cmd)
         start, n = q_cmd.copy(), int(seconds / model.opt.timestep / every)
@@ -73,7 +74,11 @@ def run_episode(model, data, colour, rng, frame_cb=None):
             s = min(1.0, (t + 1) / (0.8 * n))
             s = s * s * (3 - 2 * s)             # smooth start and stop
             q_cmd = start + s * (q_goal - start)
-            data.ctrl[:7], data.ctrl[7] = q_cmd, grip
+            if on_step:
+                on_step(data, q_cmd, grip)
+            if shake:
+                offset = 0.95 * offset + rng.normal(0, shake * 0.31, 7)
+            data.ctrl[:7], data.ctrl[7] = q_cmd + offset, grip
             mujoco.mj_step(model, data, every)
             log["q_cmd"].append(q_cmd.copy())
             log["q"].append(data.qpos[:7] + rng.normal(0, noise, 7))

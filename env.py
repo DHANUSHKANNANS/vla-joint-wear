@@ -27,12 +27,17 @@ def build_model():
     cam.mode = mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY
     w.add_body(name="look", pos=[0.4, -0.05, 0.15])
     cam.targetbody = "look"
+    work = w.add_camera(name="work", pos=[1.12, 0.0, 0.72], fovy=40)
+    work.mode = mujoco.mjtCamLight.mjCAMLIGHT_TARGETBODY
+    w.add_body(name="table_centre", pos=[0.47, -0.03, 0.02])
+    work.targetbody = "table_centre"
     for body in spec.bodies:                   # real arms compensate gravity
         if body.name.startswith("link") or body.name in ("hand", "left_finger", "right_finger"):
             body.gravcomp = 1.0
     spec.option.timestep = 0.0005
     spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     spec.option.impratio = 10
+    spec.visual.quality.offsamples = 0
     return spec.compile()
 
 class Wear:
